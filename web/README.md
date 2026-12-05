@@ -86,3 +86,9 @@ L'indirizzo sarà `https://<utente>.github.io/<nome-repo>/`: è quello da scrive
 - Controllo di flusso: la pagina non manda mai più di 16 KB oltre l'ultima conferma 0x90; il pacchetto che toccherebbe
   il limite viene accorciato per finire esattamente sul confine dei 16 KB (altrimenti la conferma non arriverebbe mai).
 - Album: 0 = cartella `FOTO/`, 1 = prima sottocartella in ordine alfabetico, e così via.
+
+## Installare come app
+La pagina è un'app installabile (`manifest.webmanifest` + `sw.js`). Android: Chrome → menu ⋮ → **Installa app**
+(o "Aggiungi a schermata Home"): si apre a schermo intero con la sua icona e si avvia anche senza rete
+(il Bluetooth funziona offline). Online usa sempre l'ultima versione pubblicata. Se cambi l'elenco dei file
+in `sw.js`, aumenta `VERSION`.

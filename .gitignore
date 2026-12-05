@@ -31,3 +31,6 @@ Thumbs.db
 desktop.ini
 .vscode/
 bersagli/
+
+# Output di prove automatiche nel browser
+.playwright-mcp/
