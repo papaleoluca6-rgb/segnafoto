@@ -1,0 +1,33 @@
+# Build Arduino / nRF Connect SDK
+build/
+build_*/
+*.hex
+*.uf2
+*.elf
+*.map
+
+# KiCad: backup e file locali
+*-backups/
+.history/
+*.kicad_prl
+fp-info-cache
+*.lck
+\#auto_saved_files#
+_autosave-*
+
+# Produzione: si rigenerano da KiCad
+gerber/
+*.zip
+
+# Python
+__pycache__/
+.venv/
+
+# Fonti scaricate (datasheet, STEP, PDF): restano fuori repo
+fonti/
+
+# Sistema
+Thumbs.db
+desktop.ini
+.vscode/
+bersagli/

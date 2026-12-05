@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e4e6e0" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0c1530" media="(prefers-color-scheme: dark)">
+  <title>Segnafoto</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <span class="nastro" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+    <h1>Segnafoto</h1>
+    <button id="stato" class="chip" type="button" disabled>non connesso</button>
+  </header>
+
+  <main>
+    <div id="avviso" class="avviso" hidden></div>
+    <div id="sim-banner" class="avviso sim" hidden>Modalità simulatore: nessun segnalibro reale, tutto avviene in questa pagina.</div>
+
+    <section class="card foto">
+      <h2>Nuova foto</h2>
+      <div class="riga">
+        <label class="btn">Scegli foto<input id="scegli" type="file" accept="image/*" hidden></label>
+        <label class="btn">Scatta<input id="scatta" type="file" accept="image/*" capture="environment" hidden></label>
+      </div>
+
+      <div class="cornice">
+        <canvas id="tela" width="480" height="720" aria-label="Ritaglio foto: trascina per spostare, pizzica per ingrandire"></canvas>
+        <p id="vuoto" class="vuoto">Scegli o scatta una foto</p>
+      </div>
+
+      <div id="strumenti" class="strumenti" hidden>
+        <div class="riga">
+          <button id="vista" class="btn piccolo" type="button" aria-pressed="false" title="Mostra la foto come apparirà sul segnalibro">6 colori</button>
+          <button id="modo" class="btn piccolo" type="button">Adatta</button>
+          <button id="ruota" class="btn piccolo" type="button" aria-label="Ruota di 90 gradi">Ruota ↻</button>
+        </div>
+        <label class="cursore">Zoom <input id="zoom" type="range" min="1" max="5" step="0.01" value="1"></label>
+        <label class="cursore">Saturazione <output id="sat-v"></output>
+          <input id="sat" type="range" min="0.5" max="2" step="0.05"></label>
+        <label class="cursore">Contrasto <output id="con-v"></output>
+          <input id="con" type="range" min="0.5" max="2" step="0.05"></label>
+        <details>
+          <summary>Altre opzioni</summary>
+          <label class="spunta"><input id="serp" type="checkbox" checked> Dithering a serpentina</label>
+          <label class="spunta"><input id="blocca" type="checkbox"> Blocca foto (resta fissa sul segnalibro)</label>
+          <label class="campo">Album (0 = cartella FOTO, 1 = prima sottocartella, …) <input id="album" type="number" min="0" max="255" value="0" inputmode="numeric"></label>
+        </details>
+      </div>
+    </section>
+
+    <section class="card lettura">
+      <h2>Lettura</h2>
+      <div id="progresso" class="progresso" hidden>
+        <div class="prog-testa"><strong id="pr-titolo"></strong><span id="pr-perc"></span></div>
+        <div class="barretta"><div id="pr-barra"></div></div>
+        <p id="pr-testo" class="nota"></p>
+      </div>
+      <dl id="stats" class="stats">
+        <div><dt>Oggi</dt><dd id="st-oggi">–</dd><div class="barretta piccola"><div id="st-obiettivo"></div></div></div>
+        <div><dt>Su questo libro</dt><dd id="st-libro">–</dd></div>
+        <div><dt>Giorni di fila</dt><dd id="st-streak">–</dd></div>
+        <div><dt>Batteria</dt><dd id="st-batt">–</dd></div>
+      </dl>
+      <button id="aggiorna" class="btn largo" type="button" disabled>Aggiorna statistiche</button>
+      <details>
+        <summary>Libro in lettura</summary>
+        <form id="libro">
+          <label class="campo">Titolo <input id="titolo" maxlength="32" autocomplete="off"></label>
+          <label class="campo">Autore <small>(resta solo su questo telefono)</small> <input id="autore" maxlength="60" autocomplete="off"></label>
+          <div class="riga">
+            <label class="campo">Pagine totali <input id="pag-tot" type="number" min="1" max="65535" inputmode="numeric" required></label>
+            <label class="campo">Pagina a cui sei arrivata <input id="pag-att" type="number" min="0" max="65535" inputmode="numeric" required></label>
+          </div>
+          <button id="salva-libro" class="btn largo" type="submit" disabled>Salva sul segnalibro</button>
+        </form>
+        <div id="fine-libro" class="fine-libro" hidden>
+          <label class="campo">Libro concluso? Voto (facoltativo)
+            <select id="voto">
+              <option value="0">nessun voto</option>
+              <option value="1">★</option><option value="2">★★</option><option value="3">★★★</option>
+              <option value="4">★★★★</option><option value="5">★★★★★</option>
+            </select>
+          </label>
+          <div class="riga">
+            <button id="finito" class="btn" type="button">Finito</button>
+            <button id="abbandonato" class="btn" type="button">Abbandonato</button>
+          </div>
+        </div>
+      </details>
+      <details>
+        <summary>Obiettivo giornaliero</summary>
+        <label class="campo">Minuti di lettura al giorno <input id="obiettivo" type="number" min="1" max="600" inputmode="numeric"></label>
+      </details>
+      <details>
+        <summary id="storico-titolo">Libri letti</summary>
+        <ul id="storico" class="storico"></ul>
+        <button id="esporta" class="btn largo" type="button">Esporta CSV</button>
+        <p class="nota">Il CSV si importa in Goodreads (My Books → Import) e in StoryGraph (Import da Goodreads). Lo storico resta in questo browser: su un altro telefono non c’è.</p>
+      </details>
+    </section>
+
+    <details class="card registro">
+      <summary>Registro</summary>
+      <pre id="log"></pre>
+    </details>
+  </main>
+
+  <footer class="azioni">
+    <div id="barra" class="barra" hidden><div id="barra-v"></div><span id="barra-t"></span></div>
+    <div class="riga">
+      <button id="scarica" class="btn" type="button" disabled>Scarica .sf6</button>
+      <button id="connetti" class="btn primario" type="button">Connetti</button>
+      <button id="invia" class="btn primario" type="button" hidden disabled>Invia foto</button>
+    </div>
+  </footer>
+
+  <script src="palette.js"></script>
+  <script src="dither.js"></script>
+  <script src="sim.js"></script>
+  <script src="ble.js"></script>
+  <script src="lettura.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
