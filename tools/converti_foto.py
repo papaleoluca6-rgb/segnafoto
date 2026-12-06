@@ -38,11 +38,12 @@ def load_image(path: Path) -> Image.Image:
     return img.convert("RGB")
 
 
-def fit_image(img: Image.Image, fit_inside: bool = False) -> Image.Image:
-    """Centered 'fill' crop to 480x720, or 'fit' with white bands when fit_inside is True."""
+def fit_image(img: Image.Image, fit_inside: bool = False,
+              centering: tuple[float, float] = (0.5, 0.5)) -> Image.Image:
+    """'Fill' crop to 480x720 (centering as in ImageOps.fit), or 'fit' with white bands when fit_inside is True."""
     size = (P.WIDTH, P.HEIGHT)
     if not fit_inside:
-        return ImageOps.fit(img, size, Image.LANCZOS, centering=(0.5, 0.5))
+        return ImageOps.fit(img, size, Image.LANCZOS, centering=centering)
     inner = ImageOps.contain(img, size, Image.LANCZOS)
     canvas = Image.new("RGB", size, (255, 255, 255))
     canvas.paste(inner, ((size[0] - inner.width) // 2, (size[1] - inner.height) // 2))
