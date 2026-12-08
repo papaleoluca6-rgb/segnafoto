@@ -12,6 +12,9 @@ static const uint8_t kInitSeq[] = CFG_EPD_INIT_SEQ;
 static const uint8_t kColorLut[16] = CFG_EPD_COLOR_LUT;
 static uint8_t s_byte_lut[256];             // file byte (2 px) -> controller byte
 static uint8_t s_chunk[CFG_EPD_CHUNK_BYTES];
+static uint8_t s_band[CFG_EPD_BAND_LINES / 2 * RotatedSource::kLinePixels];  // rotation cache
+static_assert(RotatedSource::kLines % CFG_EPD_BAND_LINES == 0 && CFG_EPD_BAND_LINES % 2 == 0,
+              "band lines must be even and divide 480");
 static const SPISettings kSpi(CFG_EPD_SPI_HZ, MSBFIRST, SPI_MODE0);
 
 static void power(bool on) {
@@ -145,7 +148,9 @@ bool begin() {
   return true;
 }
 
-bool show(FrameSource& src) {
+bool show(FrameSource& frame) {
+  // Portrait file -> panel line order (rows of 720 px along the long side).
+  RotatedSource src(frame, (RotatedSource::Mode)CFG_EPD_ROTATION, s_band, CFG_EPD_BAND_LINES);
   bus_on();
   bool ok = reset_and_init();
   if (ok) {

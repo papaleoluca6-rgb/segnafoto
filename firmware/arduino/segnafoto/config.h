@@ -48,6 +48,11 @@
 #define CFG_EPD_COLOR_LUT     { 0x0, 0x1, 0x2, 0x3, 0x1, 0x5, 0x6, 0x1, \
                                 0x1, 0x1, 0x1, 0x1, 0x1, 0x1, 0x1, 0x1 }  // non usati -> bianco
 #define CFG_EPD_SWAP_NIBBLES  0          // ⚠ 1 se i pixel risultano scambiati a coppie (sx/dx)
+// Il JD7601 scrive righe da 720 px lungo il lato lungo (visto sul pannello 2026-12-08: una foto 480x720
+// inviata così com'è appare schiacciata e ripetuta 4 volte). Il .sf6 resta verticale e il firmware lo ruota:
+// 1 = alto della foto sul lato sinistro del pannello visto con il connettore in basso, 2 = verso opposto, 0 = nessuna.
+#define CFG_EPD_ROTATION      1          // ⚠ verso da confermare con l'immagine di prova (freccia "ALTO")
+#define CFG_EPD_BAND_LINES    48         // righe del pannello preparate per volta (RAM: 48/2*720 = 17 280 byte)
 
 // ---------------- Luce (fototransistor ALS-PT19) ----------------
 #ifndef CFG_LIGHT_SENSORS        // la scheda può dire 0 se i fototransistor non sono montati

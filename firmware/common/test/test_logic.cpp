@@ -648,6 +648,53 @@ TEST(strip_render_contents) {
   CHECK_EQ(c.get_pixel(0, 0), sf6::kWhite);
 }
 
+namespace {
+uint8_t pattern(uint32_t x, uint32_t y) { return (uint8_t)((x * 7 + y * 3) % 16); }
+class PatternSource : public FrameSource {
+ public:
+  int reads = 0;
+  bool read(uint32_t offset, uint8_t* buf, uint32_t len) override {
+    reads++;
+    for (uint32_t i = 0; i < len; i++) {
+      uint32_t o = offset + i, y = o / sf6::kRowBytes, x = (o % sf6::kRowBytes) * 2;
+      buf[i] = sf6::pack(pattern(x, y), pattern(x + 1, y));
+    }
+    return true;
+  }
+};
+}  // namespace
+
+TEST(rotated_source_maps_every_pixel) {
+  static uint8_t band[48 / 2 * 720];
+  static uint8_t chunk[4096];
+  for (int m = 1; m <= 2; m++) {
+    PatternSource src;
+    RotatedSource rot(src, (RotatedSource::Mode)m, band, 48);
+    uint32_t bad = 0;
+    for (uint32_t off = 0; off < sf6::kPixelBytes; off += sizeof(chunk)) {
+      uint32_t n = sf6::kPixelBytes - off < sizeof(chunk) ? sf6::kPixelBytes - off : sizeof(chunk);
+      CHECK(rot.read(off, chunk, n));
+      for (uint32_t i = 0; i < n; i++) {
+        uint32_t o = off + i, line = o / 360, p = (o % 360) * 2;
+        for (uint32_t k = 0; k < 2; k++) {
+          uint32_t x = m == 1 ? 479 - line : line;
+          uint32_t y = m == 1 ? p + k : 719 - (p + k);
+          uint8_t got = k ? (chunk[i] & 0x0F) : (chunk[i] >> 4);
+          if (got != pattern(x, y)) bad++;
+        }
+      }
+    }
+    CHECK_EQ(bad, 0u);
+    CHECK_EQ(src.reads, 10 * 720);  // 480 / 48 bands, one read per image row each
+  }
+  PatternSource src;  // kNone: passthrough
+  RotatedSource rot(src, RotatedSource::kNone, band, 48);
+  uint8_t a[4], b[4];
+  rot.read(1000, a, 4);
+  src.read(1000, b, 4);
+  CHECK(memcmp(a, b, 4) == 0);
+}
+
 TEST(frame_sources) {
   DemoBarsSource bars;
   uint8_t b[4];

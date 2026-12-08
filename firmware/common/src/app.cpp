@@ -113,6 +113,7 @@ void App::draw(Screen screen) {
           hal::flash::read_photo(0, hdr, sizeof(hdr)) &&
           sf6::parse_header(hdr, sizeof(hdr), 0) == sf6::HeaderError::kOk) {
         base = &photo;
+        hal::log("photo: %s\n", photos_.at(st_.photo));
         break;
       }
       hal::log("photo: bad file %s\n", photos_.at(st_.photo));
