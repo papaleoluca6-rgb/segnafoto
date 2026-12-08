@@ -91,15 +91,19 @@ bool begin(const char* name_prefix) {
   Bluefruit.Advertising.addFlags(BLE_GAP_ADV_FLAGS_LE_ONLY_GENERAL_DISC_MODE);
   Bluefruit.Advertising.addService(svc);
   Bluefruit.ScanResponse.addName();
-  Bluefruit.Advertising.restartOnDisconnect(true);
+  Bluefruit.Advertising.restartOnDisconnect(false);  // the app decides (light), see advertise()
   Bluefruit.Advertising.setInterval(CFG_BLE_ADV_FAST_UNITS, CFG_BLE_ADV_SLOW_UNITS);
   Bluefruit.Advertising.setFastTimeout(CFG_BLE_ADV_FAST_S);
   return true;
 }
 
-void advertise(uint32_t duration_ms) {
-  if (Bluefruit.connected() || Bluefruit.Advertising.isRunning()) return;
-  Bluefruit.Advertising.start((uint16_t)(duration_ms / 1000));
+void advertise(bool on) {
+  if (on) {
+    if (Bluefruit.connected() || Bluefruit.Advertising.isRunning()) return;
+    Bluefruit.Advertising.start(0);  // 0 = no timeout: it runs until advertise(false)
+  } else if (Bluefruit.Advertising.isRunning()) {
+    Bluefruit.Advertising.stop();
+  }
 }
 
 bool connected() { return Bluefruit.connected() > 0; }

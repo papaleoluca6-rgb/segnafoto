@@ -48,6 +48,26 @@ CONTRASTO_PREDEFINITO = 1.0
 CURVA_S_PREDEFINITA = 0.0
 GAMMA_MEZZITONI_PREDEFINITO = 1.0
 
+# ---------- Automatic per-photo settings of prepara_album.py ----------
+# ⚠ da regolare dopo P-03: valori di partenza scelti a occhio sull'anteprima, non provati sul pannello.
+# Every value can be forced from the prepara_album.py command line (see tools/README.md).
+AUTO_PERCENTILE_BASSO = 0.5     # % of the luminance pushed to black by the contrast stretch
+AUTO_PERCENTILE_ALTO = 99.5     # % of the luminance below the point pushed to white
+AUTO_STIRAMENTO_MAX = 1.6       # max gain of the stretch: flat or foggy photos are not blown up beyond this
+AUTO_SOGLIA_NOTTE = 60          # median luminance (0..255) below which a photo counts as a night shot: no stretch
+AUTO_SATURAZIONE_MIN = 1.0      # used for photos that are already saturated
+AUTO_SATURAZIONE_MAX = 1.6      # used for dull photos
+AUTO_SAT_MEDIA_BASSA = 0.15     # mean saturation (0..1) at or below which AUTO_SATURAZIONE_MAX applies
+AUTO_SAT_MEDIA_ALTA = 0.50      # mean saturation at or above which AUTO_SATURAZIONE_MIN applies (linear between)
+AUTO_NITIDEZZA = 60             # unsharp mask strength in % before dithering (0 = off)
+AUTO_NITIDEZZA_RAGGIO = 1.0     # unsharp mask radius, pixels of the 480x720 image
+AUTO_NITIDEZZA_SOGLIA = 2       # unsharp mask threshold (levels): flat areas are left alone
+AUTO_SOGLIA_ADATTA = 0.0        # best 2:3 crop keeps less than this share of the "interest" -> 'adatta' with bands
+                                # (0 = always fill, Luca's choice 2026-12-05; e.g. 0.6 puts wide landscapes in bands)
+AUTO_MARGINE_VOLTI = 0.30       # margin added around each detected face, as a share of the face size
+AUTO_PESO_CENTRO = 0.30         # without faces: crops near the centre are preferred (0 = no preference)
+AUTO_TOLLERANZA_FORMATO = 0.03  # aspect within 3% of 2:3: plain fill, no analysis needed
+
 # Linear-light scale used by the integer Floyd-Steinberg (0..LIN_MAX).
 LIN_MAX = 65535
 

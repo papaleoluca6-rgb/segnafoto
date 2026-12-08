@@ -21,6 +21,7 @@ uint8_t g_rx[16];
 uint8_t g_tx[16];
 volatile bool g_field;
 bool g_hfclk;
+bool g_idle_after_tx;  // a NAK puts a T2T back to IDLE (the reader re-selects with WUPA/REQA)
 
 void hfclk_on() {
   if (!g_hfclk) {
@@ -40,6 +41,7 @@ void hfclk_off() {
 }
 
 void rx_enable() {
+  g_idle_after_tx = false;
   NRF_NFCT->PACKETPTR = (uint32_t)g_rx;
   NRF_NFCT->MAXLEN = sizeof(g_rx);
   NRF_NFCT->RXD.FRAMECONFIG = NFCT_RXD_FRAMECONFIG_PARITY_Msk | NFCT_RXD_FRAMECONFIG_SOF_Msk |
@@ -57,6 +59,7 @@ void tx_bytes(size_t n) {
 }
 
 void tx_nak() {
+  g_idle_after_tx = true;
   g_tx[0] = kNak;
   NRF_NFCT->PACKETPTR = (uint32_t)g_tx;
   NRF_NFCT->TXD.AMOUNT = 4u << NFCT_TXD_AMOUNT_TXDATABITS_Pos;  // 4 bits, no parity, no CRC
@@ -99,6 +102,7 @@ extern "C" void NFCT_IRQHandler(void) {
   if (NRF_NFCT->EVENTS_FIELDLOST) {
     NRF_NFCT->EVENTS_FIELDLOST = 0;
     hfclk_off();
+    g_idle_after_tx = false;
     NRF_NFCT->TASKS_SENSE = 1;
   }
   if (NRF_NFCT->EVENTS_SELECTED) {
@@ -111,7 +115,12 @@ extern "C" void NFCT_IRQHandler(void) {
   }
   if (NRF_NFCT->EVENTS_TXFRAMEEND) {
     NRF_NFCT->EVENTS_TXFRAMEEND = 0;
-    rx_enable();
+    if (g_idle_after_tx) {
+      g_idle_after_tx = false;
+      NRF_NFCT->TASKS_GOIDLE = 1;  // collision resolution again in hardware
+    } else {
+      rx_enable();
+    }
   }
   if (NRF_NFCT->EVENTS_RXERROR) {
     NRF_NFCT->EVENTS_RXERROR = 0;
@@ -151,6 +160,10 @@ bool begin(const char* uri) {
   NRF_NFCT->SENSRES = (NFCT_SENSRES_NFCIDSIZE_NFCID1Double << NFCT_SENSRES_NFCIDSIZE_Pos) |
                       (NFCT_SENSRES_BITFRAMESDD_SDD00100 << NFCT_SENSRES_BITFRAMESDD_Pos);
   NRF_NFCT->SELRES = 0;  // protocol: Type 2 Tag
+  // Reply window: WindowGrid (reset value) sends on the first grid slot after STARTTX, up to
+  // FRAMEDELAYMAX. The reset value (~302 us) is often missed when the SoftDevice delays this IRQ.
+  NRF_NFCT->FRAMEDELAYMODE = NFCT_FRAMEDELAYMODE_FRAMEDELAYMODE_WindowGrid;
+  NRF_NFCT->FRAMEDELAYMAX = CFG_NFC_FDT_MAX_FC & NFCT_FRAMEDELAYMAX_FRAMEDELAYMAX_Msk;
   NRF_NFCT->INTENSET = NFCT_INTENSET_FIELDDETECTED_Msk | NFCT_INTENSET_FIELDLOST_Msk |
                        NFCT_INTENSET_SELECTED_Msk | NFCT_INTENSET_RXFRAMEEND_Msk |
                        NFCT_INTENSET_TXFRAMEEND_Msk | NFCT_INTENSET_RXERROR_Msk |

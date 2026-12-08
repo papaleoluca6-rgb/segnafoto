@@ -240,6 +240,8 @@
     $('invia').disabled = !st.img || busy;
     $('scarica').disabled = !st.img || busy;
     $('aggiorna').disabled = !on || busy;
+    $('foto-succ').disabled = !on || busy;
+    $('album-succ').disabled = !on || busy;
     $('salva-libro').disabled = !on || busy;
     $('stato').disabled = !on;
     $('stato').classList.toggle('on', on);
@@ -391,6 +393,17 @@
   });
   $('stato').addEventListener('click', function () { ble.disconnect(); });
   $('aggiorna').addEventListener('click', refreshStats);
+
+  async function showOnBookmark(what) {
+    try {
+      await ble.show(what);
+      log(what ? 'album successivo: il display si aggiorna (circa 30 s)' : 'foto successiva: il display si aggiorna (circa 30 s)');
+    } catch (e) {
+      log(e.code === 1 ? 'il display si sta già aggiornando, riprova tra poco' : e.message);
+    }
+  }
+  $('foto-succ').addEventListener('click', function () { showOnBookmark(0); });
+  $('album-succ').addEventListener('click', function () { showOnBookmark(1); });
 
   $('invia').addEventListener('click', async function () {
     busy = true;

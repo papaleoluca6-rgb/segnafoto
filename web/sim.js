@@ -131,6 +131,8 @@
       case 0x07:     // GET_BOOK
         return ctrl.notify([0x87].concat(le16(state.book.total), le16(state.book.current),
                                          Array.from(new TextEncoder().encode(state.book.title))));
+      case 0x08:     // SHOW
+        return ctrl.notify([0x88, b.length >= 2 && b[1] <= 1 ? 0 : 5]);
       default:
         return ctrl.notify([op | 0x80, 5]);
     }

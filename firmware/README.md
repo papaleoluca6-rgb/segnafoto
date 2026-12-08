@@ -109,16 +109,25 @@ all'accensione compaiono 6 barre orizzontali di colore.
 ⚠ **Usare solo l'adattatore osptek, mai l'FPC del display collegato direttamente**: il pin 1 e gli altri pin
 ad alta tensione dell'FPC (1–7, 16, 18–32) non devono mai arrivare alla XIAO.
 
-| Adattatore osptek | XIAO Sense | nRF52840 |
-|---|---|---|
-| 3V3 | 3V3 | — |
-| GND | GND | — |
-| SDA (= MOSI) | D10 | P1.15 |
-| SCL (= SCK) | D8 | P1.13 |
-| CS | D7 | P1.12 |
-| DC | D6 | P1.11 |
-| RST | D3 | P0.29 |
-| BUSY | D2 | P0.28 |
+L'adattatore osptek (EPD037A02, `20261105_V0.1`) ha un connettore 2×20 in formato Raspberry Pi, pensato per
+una scheda ESP32-P4: la serigrafia dà i GPIO dell'ESP32-P4 e la "EINK PIN MAP" (MOSI→GPIO1, CLK→GPIO4,
+CS→GPIO5, DC→GPIO2, RST→GPIO47, BUSY→GPIO0). Numerazione come sul Raspberry Pi: pin 1 = 3V3 (segno `°`
+sulla serigrafia), dispari su una fila, pari sull'altra. Ricavata dalla foto della scheda: ⚠ verificare col
+tester prima di alimentare (3V3 sui pin 1 e 17, GND sui pin 6/9/14/20/25/30/39).
+
+| Segnale | Pin connettore adattatore | GPIO in serigrafia | XIAO Sense | nRF52840 |
+|---|---|---|---|---|
+| 3V3 | 1 (o 17) | 3V3 | 3V3 | — |
+| GND | 6 (o 9, 14, 20, 25, 30, 39) | GND | GND | — |
+| MOSI | 19 | GPIO1 | D10 | P1.15 |
+| CLK (SCK) | 23 | GPIO4 | D8 | P1.13 |
+| CS | 24 | GPIO5 | D7 | P1.12 |
+| DC | 22 | GPIO2 | D6 | P1.11 |
+| RST | 11 | GPIO47 | D3 | P0.29 |
+| BUSY | 18 | GPIO0 | D2 | P0.28 |
+
+**Non collegare i pin 2 e 4 (5V0)** né gli altri pin del connettore. Sono gli stessi pin SPI0 di un
+Raspberry Pi (19/23/24), conferma che la numerazione è quella.
 
 D9 (MISO) resta per il tasto ACTION: il firmware sposta il MISO dell'SPI su un pin interno non usato.
 Tasti (facoltativi per la demo): D4 MODE, D5 NEXT, D9 ACTION verso GND. Fototransistor: A0 / A1.
@@ -158,6 +167,8 @@ blu, verde. Il monitor seriale può dire `accel: not found` o `flash: ...`: nell
 - **Lettura**: luce su una faccia per 3 s → nuova foto e cronometro; buio su entrambe per 5 s → si salva la
   sessione e compare la foto con la striscia statistiche in basso (480×60). 2 h senza movimento = pausa
   (`CFG_IDLE_PAUSE_MS`).
+- **Bluetooth**: visibile solo a libro aperto (luce su una faccia), senza limite di tempo; al buio l'advertising si spegne.
+  Senza fototransistor (`CFG_LIGHT_SENSORS 0`, prototipo XIAO attuale) è sempre visibile.
 - **Tasti** (solo a libro aperto): NEXT foto successiva, MODE album successivo, ACTION lungo = blocca la foto.
 - **Stima "fine tra"**: dalla pagina web (SET_BOOK) il segnalibro riceve titolo, pagine totali e pagina attuale.
   Per ogni libro salva la prima pagina ricevuta (inizio del tracciamento), l'ultima e il tempo letto da allora:

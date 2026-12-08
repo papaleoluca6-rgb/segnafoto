@@ -1,5 +1,6 @@
 #include "app.h"
 
+#include <new>
 #include <stdio.h>
 #include <string.h>
 
@@ -39,12 +40,13 @@ void App::setup(const AppConfig& cfg) {
     hal::log("state: reset\n");
     stats::reset(&st_);
   }
-  static proto::Handler handler(hal::flash::upload_store(), *this);
-  handler_ = &handler;
+  // One handler per App, built in place (no heap): it holds a reference to this App.
+  handler_ = new (handler_buf_) proto::Handler(hal::flash::upload_store(), *this);
+  hal::display::set_busy_hook(&App::on_display_busy, this);
 
   rescan();
   sm_.init(cfg_.sm, hal::time::now_ms());
-  hal::ble::advertise(cfg_.ble_adv_ms);
+  update_advertising();
   // First boot: show something so the panel is never left blank.
   draw(Screen::kPhoto);
   sm_.display_refreshed(hal::time::now_ms());
@@ -65,6 +67,7 @@ uint8_t App::battery() const {
 
 bool App::lit_now() {
   uint16_t front = 0, back = 0;
+  if (!cfg_.light_sensors) return false;  // not mounted: floating inputs would read noise
   hal::adc::read_light(&front, &back);
   return front > cfg_.light_threshold_raw || back > cfg_.light_threshold_raw;
 }
@@ -110,6 +113,7 @@ void App::draw(Screen screen) {
           hal::flash::read_photo(0, hdr, sizeof(hdr)) &&
           sf6::parse_header(hdr, sizeof(hdr), 0) == sf6::HeaderError::kOk) {
         base = &photo;
+        hal::log("photo: %s\n", photos_.at(st_.photo));
         break;
       }
       hal::log("photo: bad file %s\n", photos_.at(st_.photo));
@@ -120,6 +124,8 @@ void App::draw(Screen screen) {
   }
 
   bool ok;
+  const uint32_t t0 = hal::time::now_ms();
+  drawing_ = true;
   if (screen == Screen::kClosing && cfg_.show_strip) {
     strip::Info info;
     info.view = stats::view(&st_, today(), cfg_.goal_min);
@@ -132,8 +138,10 @@ void App::draw(Screen screen) {
   } else {
     ok = hal::display::show(*base);
   }
+  drawing_ = false;
   hal::flash::close_photo();
   if (!ok) hal::log("display: refresh failed\n");
+  else hal::log("display: refresh ok, %lu ms\n", (unsigned long)(hal::time::now_ms() - t0));
   last_screen_ = screen;
 }
 
@@ -164,7 +172,12 @@ void App::record_session(uint32_t seconds) {
 void App::process_ble() {
   hal::ble::Packet pkt;
   uint8_t reply[proto::kMaxReply];
-  if (hal::ble::take_disconnect()) handler_->on_disconnect();
+  if (hal::ble::take_disconnect()) {
+    handler_->on_disconnect();
+    // Photos arrived over BLE: show one once the phone is gone (loop(), never mid transfer).
+    if (uploaded_ && cfg_.show_after_upload) show_uploaded_ = true;
+    uploaded_ = false;
+  }
   while (hal::ble::pop(&pkt)) {
     size_t n = pkt.ch == hal::ble::Channel::kCtrl ? handler_->on_ctrl(pkt.data, pkt.len, reply)
                                                   : handler_->on_data(pkt.data, pkt.len, reply);
@@ -172,8 +185,43 @@ void App::process_ble() {
     if (pkt.ch == hal::ble::Channel::kCtrl && pkt.len && pkt.data[0] == proto::kEndPhoto &&
         reply[1] == proto::kOk) {
       rescan();
+      uploaded_ = true;
     }
   }
+}
+
+// BLE visible only while the book is open (light on a face), no timer. Without light
+// sensors there is nothing to decide on: always visible.
+void App::update_advertising() {
+  bool open = sm_.state() == sm::State::kCheckLight || sm_.state() == sm::State::kReading;
+  hal::ble::advertise(!cfg_.light_sensors || open);
+}
+
+void App::on_display_busy(void* self) {
+  App* app = static_cast<App*>(self);
+  if (app->handler_) app->process_ble();
+}
+
+// Change the picture at once: buttons without light sensors (the book never opens) and the
+// SHOW command from the phone. NEXT: next photo. MODE: next album. ACTION long: lock/unlock.
+void App::show_direct(sm::Button button) {
+  if (button == sm::Button::kActionLong) {
+    st_.locked = !st_.locked;
+    save();
+    return;
+  }
+  if (button == sm::Button::kMode) {
+    st_.album = (uint8_t)((st_.album + 1) % hal::flash::album_count());
+    st_.photo = 0;
+    rescan();
+  } else if (button == sm::Button::kNext) {
+    advance_photo();
+  } else {
+    return;
+  }
+  draw(Screen::kPhoto);
+  save();
+  sm_.display_refreshed(hal::time::now_ms());
 }
 
 void App::loop() {
@@ -183,7 +231,20 @@ void App::loop() {
   bool motion = hal::accel::take_motion();
   sm::Button button = hal::gpio::take_button();
   bool field = hal::nfc::take_field();
-  if (field) hal::ble::advertise(cfg_.ble_adv_ms);
+  if (show_uploaded_ && !drawing_ && !hal::ble::connected()) {
+    show_uploaded_ = false;
+    draw(Screen::kPhoto);
+    sm_.display_refreshed(hal::time::now_ms());
+  }
+  if (pending_show_ != sm::Button::kNone && !drawing_) {
+    sm::Button b = pending_show_;
+    pending_show_ = sm::Button::kNone;
+    show_direct(b);
+  }
+  if (!cfg_.light_sensors && button != sm::Button::kNone) {
+    show_direct(button);
+    button = sm::Button::kNone;
+  }
 
   sm::Input in;
   in.now_ms = hal::time::now_ms();
@@ -192,7 +253,14 @@ void App::loop() {
   in.button = button;
   in.lit = (sm_.state() != sm::State::kSleep || in.wake) ? lit_now() : false;
 
+  sm::State before = sm_.state();
   sm::Output out = sm_.step(in);
+  if (sm_.state() != before || (out.actions & ~sm::kEnterSleep)) {
+    hal::log("sm: %u->%u wake=%u lit=%u btn=%u nfc=%u act=0x%lx\n", (unsigned)before,
+             (unsigned)sm_.state(), in.wake, in.lit, (unsigned)button, field,
+             (unsigned long)out.actions);
+  }
+  update_advertising();  // before any refresh: visible as soon as the book opens
 
   if (out.actions & sm::kSaveSession) record_session(out.session_s);
   if (out.actions & sm::kToggleLock) {
@@ -247,6 +315,14 @@ size_t App::get_book(uint16_t* pages, uint16_t* page, char* title) {
 }
 
 uint16_t App::max_data_payload() { return hal::ble::max_data_payload(); }
+
+proto::Result App::request_show(uint8_t what) {
+  if (drawing_ || pending_show_ != sm::Button::kNone) return proto::kBusy;
+  if (photos_.count() == 0 && what == 0) return proto::kUnknown;
+  pending_show_ = what ? sm::Button::kMode : sm::Button::kNext;
+  hal::time::signal_event();
+  return proto::kOk;
+}
 
 bool App::set_book(uint16_t pages, uint16_t page, const char* title, size_t len) {
   stats::set_book(&st_, pages, page, title, len);

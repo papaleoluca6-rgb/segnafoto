@@ -155,6 +155,9 @@ size_t Handler::on_ctrl(const uint8_t* d, size_t len, uint8_t* r) {
       wr16(r + 3, page);
       return 5 + n;
     }
+    case kShow:
+      r[1] = (len < 2 || d[1] > 1) ? kUnknown : active_ ? kBusy : dev_.request_show(d[1]);
+      return 2;
     case kAbort:
       if (active_) store_.abort();
       reset();

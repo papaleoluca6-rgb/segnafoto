@@ -17,6 +17,7 @@
 
 // ---------------- Modalità ----------------
 #define CFG_DEBUG_SERIAL      1        // 1 = messaggi su USB seriale 115200 (consuma di più)
+#define CFG_DEBUG_WAIT_MS     4000UL   // all'avvio aspetta il monitor seriale al massimo così (solo debug)
 #ifndef CFG_DEMO                 // si può anche passare da riga di comando: -DCFG_DEMO=1
 #define CFG_DEMO              0        // 1 = 6 barre di colore al posto delle foto (collaudo display)
 #endif
@@ -47,8 +48,16 @@
 #define CFG_EPD_COLOR_LUT     { 0x0, 0x1, 0x2, 0x3, 0x1, 0x5, 0x6, 0x1, \
                                 0x1, 0x1, 0x1, 0x1, 0x1, 0x1, 0x1, 0x1 }  // non usati -> bianco
 #define CFG_EPD_SWAP_NIBBLES  0          // ⚠ 1 se i pixel risultano scambiati a coppie (sx/dx)
+// Il JD7601 scrive righe da 720 px lungo il lato lungo (visto sul pannello 2026-12-08: una foto 480x720
+// inviata così com'è appare schiacciata e ripetuta 4 volte). Il .sf6 resta verticale e il firmware lo ruota:
+// 1 = alto della foto sul lato sinistro del pannello visto con il connettore in basso, 2 = verso opposto, 0 = nessuna.
+#define CFG_EPD_ROTATION      1          // ⚠ verso da confermare con l'immagine di prova (freccia "ALTO")
+#define CFG_EPD_BAND_LINES    48         // righe del pannello preparate per volta (RAM: 48/2*720 = 17 280 byte)
 
 // ---------------- Luce (fototransistor ALS-PT19) ----------------
+#ifndef CFG_LIGHT_SENSORS        // la scheda può dire 0 se i fototransistor non sono montati
+#define CFG_LIGHT_SENSORS     1        // 0 = ingressi A0/A1 ignorati, libro sempre "chiuso"
+#endif
 #define CFG_LIGHT_THRESHOLD_RAW 300      // ⚠ conteggi ADC 12 bit sopra cui la faccia è "illuminata" (F-04)
 #define CFG_ALS_SETTLE_MS     2          // ⚠ attesa dopo ALS_EN prima di leggere
 
@@ -99,7 +108,8 @@
 
 // ---------------- BLE e NFC ----------------
 #define CFG_BLE_NAME_PREFIX   "Segnafoto-"   // + ultime 4 cifre hex del MAC (protocollo §4)
-#define CFG_BLE_ADV_MS        120000UL   // ⚠ advertising dopo un risveglio o il tag NFC
+// Advertising senza timer: acceso finché c'è luce su una faccia (libro aperto), spento al buio.
+// Senza fototransistor (CFG_LIGHT_SENSORS 0) resta sempre acceso.
 #define CFG_BLE_ADV_FAST_UNITS 32        // ⚠ intervallo advertising veloce, unità 0,625 ms (20 ms)
 #define CFG_BLE_ADV_SLOW_UNITS 244       // ⚠ intervallo lento (152,5 ms)
 #define CFG_BLE_ADV_FAST_S    30         // ⚠ secondi di advertising veloce prima del lento
@@ -108,3 +118,7 @@
 #define CFG_BLE_TX_POWER      0          // ⚠ dBm
 #define CFG_NFC_URI           "https://papaleoluca6-rgb.github.io/segnafoto/"  // GitHub Pages del repo
 #define CFG_NFC_IRQ_PRIORITY  7          // priorità libera per l'app con SoftDevice S140
+// Tempo massimo tra fine comando del lettore e risposta del tag (FRAMEDELAYMAX, unità 1/13,56 MHz).
+// Default del registro 0x1000 ≈ 302 µs: con BLE attivo l'interrupt a priorità 7 arriva spesso dopo.
+#define CFG_NFC_FDT_MAX_FC    67800UL    // ⚠ ≈ 5 ms (FWT dei tag tipo 2); provare con più telefoni
+#define CFG_SHOW_AFTER_UPLOAD 1          // ⚠ 1 = a fine caricamento BLE (disconnessione) mostra la foto

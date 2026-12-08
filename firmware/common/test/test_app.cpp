@@ -25,6 +25,10 @@ std::vector<uint8_t> state_blob;
 std::vector<std::string> csv;
 std::vector<std::vector<uint8_t> > notifies;
 std::vector<hal::ble::Packet> rx;
+bool disconnect = false;
+bool advertising = false;
+hal::ble::Packet rx_during_show;
+bool pending_during_show = false;
 }  // namespace fake
 
 namespace hal {
@@ -68,8 +72,19 @@ bool take_motion() {
 }  // namespace accel
 
 namespace display {
+static BusyHook hook = 0;
+static void* hook_ctx = 0;
+void set_busy_hook(BusyHook fn, void* ctx) {
+  hook = fn;
+  hook_ctx = ctx;
+}
 bool begin() { return true; }
 bool show(FrameSource& src) {
+  if (fake::pending_during_show) {
+    fake::rx.push_back(fake::rx_during_show);
+    fake::pending_during_show = false;
+  }
+  if (hook) hook(hook_ctx);  // the panel is "busy" once per refresh
   static uint8_t chunk[4096];
   uint32_t crc = 0;
   for (uint32_t off = 0; off < sf6::kPixelBytes; off += sizeof(chunk)) {
@@ -171,9 +186,13 @@ bool mounted() { return false; }
 
 namespace ble {
 bool begin(const char*) { return true; }
-void advertise(uint32_t) {}
+void advertise(bool on) { fake::advertising = on; }
 bool connected() { return false; }
-bool take_disconnect() { return false; }
+bool take_disconnect() {
+  bool d = fake::disconnect;
+  fake::disconnect = false;
+  return d;
+}
 bool pop(Packet* out) {
   if (fake::rx.empty()) return false;
   *out = fake::rx.front();
@@ -210,6 +229,8 @@ static AppConfig app_cfg() {
   c.sm.maintenance_ms = 24u * 3600u * 1000u;
   c.light_threshold_raw = 500;
   c.demo = false;
+  c.light_sensors = true;
+  c.show_after_upload = true;
   c.show_strip = true;
   c.goal_min = 30;
   c.strip_style.background = sf6::kWhite;
@@ -221,7 +242,6 @@ static AppConfig app_cfg() {
   c.vbat_full_mv = 4200;
   c.nfc_uri = "https://x.github.io/segnafoto/";
   c.ble_name_prefix = "Segnafoto-";
-  c.ble_adv_ms = 60000;
   c.ble_poll_ms = 50;
   return c;
 }
@@ -325,6 +345,97 @@ TEST(app_reading_session_end_to_end) {
   CHECK_EQ(s.tz_offset_min, 60);
 }
 
+TEST(app_no_light_sensors_stays_closed) {
+  fake::files.clear();
+  fake::files["a.sf6"] = photo_file(sf6::kRed, 0);
+  fake::state_blob.clear();
+  fake::shows = 0;
+  fake::now = 1000;
+  static App app;
+  AppConfig c = app_cfg();
+  c.light_sensors = false;
+  app.setup(c);
+  CHECK_EQ(fake::shows, 1);  // boot picture
+  fake::light = 4000;        // floating input reading "lit": must be ignored
+  for (int i = 0; i < 20; i++) {
+    fake::motion = true;
+    tick(app, 1000);
+  }
+  CHECK_EQ(fake::shows, 1);
+
+  // Buttons act at once: NEXT shows another photo.
+  fake::button = sm::Button::kNext;
+  tick(app, 100);
+  CHECK_EQ(fake::shows, 2);
+  fake::light = 0;
+}
+
+TEST(app_advertising_follows_light) {
+  fake::files.clear();
+  fake::files["a.sf6"] = photo_file(sf6::kRed, 0);
+  fake::state_blob.clear();
+  fake::now = 1000;
+  fake::light = 0;
+  static App app;
+  app.setup(app_cfg());
+  CHECK(!fake::advertising);  // closed book: not visible
+  fake::light = 1000;
+  fake::motion = true;
+  tick(app, 100);
+  CHECK(fake::advertising);   // light: visible, no time limit
+  for (int i = 0; i < 30; i++) tick(app, 10000);
+  CHECK(fake::advertising);
+  fake::light = 0;
+  for (int i = 0; i < 10; i++) tick(app, 1000);
+  CHECK(!fake::advertising);  // dark confirmed: off
+
+  static App nosens;
+  AppConfig c = app_cfg();
+  c.light_sensors = false;
+  nosens.setup(c);
+  CHECK(fake::advertising);   // no sensors: always visible
+}
+
+TEST(app_ble_served_during_refresh) {
+  fake::files.clear();
+  fake::files["a.sf6"] = photo_file(sf6::kRed, 0);
+  fake::files["b.sf6"] = photo_file(sf6::kGreen, 0);
+  fake::state_blob.clear();
+  fake::notifies.clear();
+  fake::rx.clear();
+  fake::shows = 0;
+  fake::now = 1000;
+  static App app;
+  AppConfig c = app_cfg();
+  c.light_sensors = false;
+  app.setup(c);
+  // A GET_STATS arriving while the panel refreshes is answered before the refresh ends.
+  fake::rx_during_show.ch = hal::ble::Channel::kCtrl;
+  fake::rx_during_show.len = 1;
+  fake::rx_during_show.data[0] = 0x04;
+  fake::pending_during_show = true;
+  fake::button = sm::Button::kNext;
+  tick(app, 100);
+  CHECK_EQ(fake::shows, 2);
+  CHECK_EQ(fake::last_frame_first_byte, sf6::pack(sf6::kGreen, sf6::kGreen));
+  CHECK_EQ(fake::notifies.size(), 1u);
+  CHECK_EQ(fake::notifies.back()[0], 0x84);
+
+  // SHOW from the phone: reply first, then the refresh in the same loop pass.
+  uint8_t sh[2] = {0x08, 0};
+  ctrl(sh, 2);
+  tick(app, 100);
+  CHECK_EQ(fake::notifies.back()[0], 0x88);
+  CHECK_EQ(fake::notifies.back()[1], 0);
+  CHECK_EQ(fake::shows, 3);
+  CHECK_EQ(fake::last_frame_first_byte, sf6::pack(sf6::kRed, sf6::kRed));
+  uint8_t bad[2] = {0x08, 7};
+  ctrl(bad, 2);
+  tick(app, 100);
+  CHECK_EQ(fake::notifies.back()[1], 5);
+  CHECK_EQ(fake::shows, 3);
+}
+
 TEST(app_ble_upload_then_album) {
   fake::files.clear();
   fake::files["a.sf6"] = photo_file(sf6::kRed, 0);
@@ -360,6 +471,15 @@ TEST(app_ble_upload_then_album) {
   CHECK_EQ(fake::notifies.back()[1], 0);
   CHECK_EQ(fake::notifies.back()[2], 2);
   CHECK(fake::files.count("ALBUM1/BLE00001.SF6") == 1);
+
+  // Phone disconnects after the upload: one refresh, and only one.
+  int shows_before = fake::shows;
+  fake::disconnect = true;
+  tick(app, 10);
+  CHECK_EQ(fake::shows, shows_before + 1);
+  fake::disconnect = true;
+  tick(app, 10);
+  CHECK_EQ(fake::shows, shows_before + 1);
 
   // Open, MODE -> album 1 (yellow, locked in file): NEXT keeps it.
   fake::light = 1000;

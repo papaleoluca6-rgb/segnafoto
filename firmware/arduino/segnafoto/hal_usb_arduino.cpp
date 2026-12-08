@@ -22,6 +22,18 @@ static void msc_flush() {
   hal::time::signal_event();
 }
 
+static volatile bool s_ejected;  // host ejected the drive: storage back to the firmware
+
+// TinyUSB weak hook (SCSI START STOP UNIT): "Eject" on the PC sends load_eject with start = 0.
+extern "C" bool tud_msc_start_stop_cb(uint8_t, uint8_t, bool start, bool load_eject) {
+  if (load_eject && !start) {
+    s_msc.setUnitReady(false);
+    s_ejected = true;
+    msc_flush();  // the host may have written: drop caches, rescan
+  }
+  return true;
+}
+
 namespace hal {
 namespace usb {
 
@@ -36,11 +48,25 @@ bool begin() {
     TinyUSBDevice.detach();
     delay(CFG_USB_REATTACH_MS);
     TinyUSBDevice.attach();
+#if CFG_DEBUG_SERIAL
+    // The serial port came back with a new enumeration: give the monitor time to reopen it.
+    uint32_t t0 = millis();
+    while (!Serial && millis() - t0 < CFG_DEBUG_WAIT_MS) delay(10);
+#endif
   }
   return ok;
 }
 
-bool mounted() { return TinyUSBDevice.mounted(); }
+bool mounted() {
+  if (!TinyUSBDevice.mounted()) {
+    if (s_ejected) {  // cable unplugged: the drive shows again at the next connection
+      s_ejected = false;
+      s_msc.setUnitReady(true);
+    }
+    return false;
+  }
+  return !s_ejected;
+}
 
 }  // namespace usb
 }  // namespace hal
