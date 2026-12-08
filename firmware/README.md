@@ -167,6 +167,8 @@ blu, verde. Il monitor seriale può dire `accel: not found` o `flash: ...`: nell
 - **Lettura**: luce su una faccia per 3 s → nuova foto e cronometro; buio su entrambe per 5 s → si salva la
   sessione e compare la foto con la striscia statistiche in basso (480×60). 2 h senza movimento = pausa
   (`CFG_IDLE_PAUSE_MS`).
+- **Bluetooth**: visibile solo a libro aperto (luce su una faccia), senza limite di tempo; al buio l'advertising si spegne.
+  Senza fototransistor (`CFG_LIGHT_SENSORS 0`, prototipo XIAO attuale) è sempre visibile.
 - **Tasti** (solo a libro aperto): NEXT foto successiva, MODE album successivo, ACTION lungo = blocca la foto.
 - **Stima "fine tra"**: dalla pagina web (SET_BOOK) il segnalibro riceve titolo, pagine totali e pagina attuale.
   Per ogni libro salva la prima pagina ricevuta (inizio del tracciamento), l'ultima e il tempo letto da allora:

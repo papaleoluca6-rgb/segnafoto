@@ -308,6 +308,11 @@ class FakeDevice : public proto::DeviceApi {
   int16_t tz = 0;
   char title[40] = {0};
   uint16_t pages = 0, page = 0;
+  int shows = 0;
+  proto::Result request_show(uint8_t) override {
+    shows++;
+    return proto::kOk;
+  }
   bool set_time(uint32_t u, int16_t z) override {
     t = u;
     tz = z;

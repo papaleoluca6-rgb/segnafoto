@@ -42,7 +42,11 @@ static int rd(uint8_t reg) {
 }
 
 bool begin() {
-  pinMode(CFG_PIN_ACC_PWR, OUTPUT);
+  // The sensor is powered from a GPIO: high drive, as in Seeed's LSM6DS3 library. With
+  // standard drive the supply sags and the first I2C transfer hangs the TWIM.
+  nrf_gpio_cfg(g_ADigitalPinMap[CFG_PIN_ACC_PWR], NRF_GPIO_PIN_DIR_OUTPUT,
+               NRF_GPIO_PIN_INPUT_DISCONNECT, NRF_GPIO_PIN_NOPULL, NRF_GPIO_PIN_H0H1,
+               NRF_GPIO_PIN_NOSENSE);
   digitalWrite(CFG_PIN_ACC_PWR, HIGH);
   delay(CFG_ACC_POWER_UP_MS);
   Wire1.begin();

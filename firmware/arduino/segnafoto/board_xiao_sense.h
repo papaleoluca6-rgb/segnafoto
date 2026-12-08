@@ -10,6 +10,7 @@
 #define CFG_PIN_ALS_FRONT     A0       // D0 = P0.02 (AIN0)
 #define CFG_PIN_ALS_BACK      A1       // D1 = P0.03 (AIN1)
 #define CFG_PIN_ALS_EN        -1       // nessun pin libero: collettori dei fototransistor a 3V3 fissi
+#define CFG_LIGHT_SENSORS     0        // prototipo attuale: fototransistor non montati (A0/A1 flottanti)
 #define CFG_PIN_EPD_BUSY      D2       // D2 = P0.28
 #define CFG_PIN_EPD_RST       D3       // D3 = P0.29
 #define CFG_PIN_BTN_MODE      D4       // D4 = P0.04 (I2C esterno non usato su Sense)

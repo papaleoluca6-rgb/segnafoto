@@ -14,7 +14,8 @@ struct Packet {
   uint8_t data[kMaxPacket];
 };
 bool begin(const char* name_prefix);
-void advertise(uint32_t duration_ms);
+// Advertising on (no time limit) or off. An open connection is never dropped.
+void advertise(bool on);
 bool connected();
 bool take_disconnect();
 bool pop(Packet* out);

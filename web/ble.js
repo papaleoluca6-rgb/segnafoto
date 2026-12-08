@@ -5,8 +5,8 @@
   var SERVICE = '9809e96b-442c-491c-af26-955451831c75';
   var CTRL = 'd0b625a0-ea31-485d-a729-3238439e86c4';
   var DATA = '10e77dc1-dc65-4da9-aaee-e442e230c748';
-  var OP = { BEGIN: 0x01, END: 0x02, SET_TIME: 0x03, GET_STATS: 0x04, SET_BOOK: 0x05, ABORT: 0x06, GET_BOOK: 0x07, PROGRESS: 0x90 };
-  var RESULT = ['ok', 'occupato (se è collegato al PC via USB, scollegalo)', 'lunghezza errata', 'CRC errato',
+  var OP = { BEGIN: 0x01, END: 0x02, SET_TIME: 0x03, GET_STATS: 0x04, SET_BOOK: 0x05, ABORT: 0x06, GET_BOOK: 0x07, SHOW: 0x08, PROGRESS: 0x90 };
+  var RESULT = ['ok', 'occupato (collegato al PC via USB: espelli la chiavetta "Foto" o scollega il cavo)', 'lunghezza errata', 'CRC errato',
                 'memoria piena', 'errore sconosciuto', 'formato errato'];
   // Web Bluetooth does not expose the MTU. The BEGIN reply gives the max DATA payload (protocol rev. 2);
   // with older firmware (2-byte reply) try payload sizes for MTU 247, 185 (iPhone), ..., 23 (minimum).
@@ -180,6 +180,13 @@
       currentPage: r.getUint16(3, true),
       title: new TextDecoder().decode(new Uint8Array(r.buffer, r.byteOffset + 5, r.byteLength - 5))
     };
+  };
+
+  // Changes the picture on the bookmark (what: 0 = next photo, 1 = next album).
+  // The device replies at once, then refreshes the panel (about 30 s).
+  SegnafotoBLE.prototype.show = async function (what) {
+    var r = await this.command(OP.SHOW, u8(what));
+    if (r.getUint8(1) !== 0) throw resultError('Cambio foto', r.getUint8(1));
   };
 
   function smaller(size) {

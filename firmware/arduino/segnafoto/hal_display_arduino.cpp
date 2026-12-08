@@ -23,6 +23,13 @@ static void power(bool on) {
 }
 
 static bool s_spi_on = false;
+static BusyHook s_hook = nullptr;
+static void* s_hook_ctx = nullptr;
+
+void set_busy_hook(BusyHook fn, void* ctx) {
+  s_hook = fn;
+  s_hook_ctx = ctx;
+}
 
 // Display off: SPI stopped and every line driven low, so no GPIO feeds the panel parasitically.
 static void bus_off() {
@@ -82,6 +89,7 @@ static bool wait_busy() {
       hal::log("epd: BUSY timeout\n");
       return false;
     }
+    if (s_hook) s_hook(s_hook_ctx);
     delay(CFG_EPD_BUSY_POLL_MS);
   }
   return true;

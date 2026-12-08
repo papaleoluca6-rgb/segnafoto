@@ -14,6 +14,7 @@ enum Op : uint8_t {
   kSetBook = 0x05,
   kAbort = 0x06,
   kGetBook = 0x07,
+  kShow = 0x08,  // u8: 0 = next photo, 1 = next album (revision 3)
   kReplyBit = 0x80,
   kProgress = 0x90,
 };
@@ -68,6 +69,8 @@ class DeviceApi {
   virtual size_t get_book(uint16_t* pages, uint16_t* page, char* title) = 0;
   // Largest DATA payload for the current link: negotiated MTU - 3 - 4.
   virtual uint16_t max_data_payload() = 0;
+  // Ask for a new picture (0 = next photo, 1 = next album). The refresh runs after the reply.
+  virtual Result request_show(uint8_t what) = 0;
 };
 
 class Handler {
